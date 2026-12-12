@@ -11,7 +11,14 @@ $keys = @(
 foreach ($key in $keys) {
     if (Test-Path -LiteralPath $key) { throw "Already installed, refusing to change $key" }
 }
-$original = [Environment]::GetEnvironmentVariable('Path', 'User')
+function Get-UserSearchPath {
+    # Windows Installer consumes a trailing separator when appending an entry.
+    # Compare every original directory in order, preserving literal %variables%.
+    $key = Get-Item -LiteralPath 'HKCU:\Environment'
+    $value = $key.GetValue('Path', '', [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    return ([string]$value).TrimEnd(';')
+}
+$original = Get-UserSearchPath
 New-Item -ItemType Directory -Path $root | Out-Null
 $features = 'Core,Menus,Updates'
 if ($env:GITHUB_ACTIONS -eq 'true') { $features += ',Path' }
@@ -29,9 +36,9 @@ try {
     & $exe --auto-update off
     if ((& $exe --auto-update status) -ne 'Automatic updates are off.') { throw 'Failed to disable updates' }
     if ($env:GITHUB_ACTIONS -eq 'true') {
-        $matchesInPath = @([Environment]::GetEnvironmentVariable('Path', 'User').Split(';') | Where-Object { $_.TrimEnd('\') -eq $dir })
+        $matchesInPath = @((Get-UserSearchPath).Split(';') | Where-Object { $_.TrimEnd('\') -eq $dir })
         if ($matchesInPath.Count -ne 1) { throw 'User PATH is missing or duplicated' }
-    } elseif ([Environment]::GetEnvironmentVariable('Path', 'User') -ne $original) { throw 'Unexpected PATH change' }
+    } elseif ((Get-UserSearchPath) -cne $original) { throw 'Unexpected PATH change' }
     foreach ($index in 0,1) {
         $key = $keys[$index]
         $verb = (Get-Item -LiteralPath "$key\command").GetValue('')
@@ -67,7 +74,7 @@ try {
     foreach ($key in $keys) {
         if (Test-Path -LiteralPath $key) { throw "Uninstall left $key behind" }
     }
-    if ([Environment]::GetEnvironmentVariable('Path', 'User') -ne $original) { throw 'Uninstall changed PATH' }
+    if ((Get-UserSearchPath) -cne $original) { throw 'Uninstall changed PATH' }
     Remove-Item -LiteralPath $root -Recurse -Force
     Write-Output 'Uninstall and registry cleanup verified'
 }
