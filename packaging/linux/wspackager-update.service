@@ -1,0 +1,9 @@
+[Unit]
+Description=Install verified wspackager deb updates
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/wspackager --update
+PrivateTmp=true

@@ -1,0 +1,49 @@
+name: WoltLab Suite Packager
+description: Build a WoltLab package from package.xml and optionally upload it as a workflow artifact
+author: SoftCreatR
+branding:
+  icon: package
+  color: blue
+inputs:
+  source:
+    description: Directory containing package.xml
+    default: '.'
+  destination:
+    description: Output directory or archive path, with optional {name} and {version} placeholders
+    default: '.'
+  pip:
+    description: Custom PIP defaults, one name=file pair per line
+    default: ''
+  artifact-name:
+    description: Upload the package as a workflow artifact under this name when set
+    default: ''
+outputs:
+  path:
+    description: Absolute path of the archive
+    value: ${{ steps.build.outputs.path }}
+  filename:
+    description: Archive filename
+    value: ${{ steps.build.outputs.filename }}
+  filesize:
+    description: Formatted archive size
+    value: ${{ steps.build.outputs.filesize }}
+runs:
+  using: composite
+  steps:
+    - name: Build WoltLab package
+      id: build
+      shell: bash
+      env:
+        WSP_SOURCE: ${{ inputs.source }}
+        WSP_DESTINATION: ${{ inputs.destination }}
+        WSP_PIP: ${{ inputs.pip }}
+        WSP_TOKEN: ${{ github.token }}
+      run: node "$GITHUB_ACTION_PATH/scripts/action.mjs"
+    - name: Upload WoltLab package
+      if: inputs.artifact-name != ''
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.build.outputs.path }}
+        if-no-files-found: error
+        compression-level: 0

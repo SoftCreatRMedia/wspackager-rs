@@ -1,0 +1,10 @@
+[Unit]
+Description=Check for stable wspackager releases daily
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

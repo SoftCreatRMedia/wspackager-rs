@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+  <Product Id="*" Name="WoltLab Suite Packager" Language="1033" Version="$(var.Version)"
+           Manufacturer="SoftCreatR" UpgradeCode="BF02A5FF-DA00-4E66-9D24-247E224CC3CD">
+    <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
+             Description="WoltLab Suite Packager for Windows $(var.Cpu)" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of WoltLab Suite Packager is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/SoftCreatRMedia/wspackager-rs" />
+    <Property Id="INSTALLFOLDER" Secure="yes">
+      <RegistrySearch Id="ExistingInstall" Root="HKCU" Key="Software\SoftCreatR\wspackager" Name="Location" Type="raw" Win64="yes" />
+    </Property>
+    <Directory Id="TARGETDIR" Name="SourceDir">
+      <Directory Id="LocalAppDataFolder">
+        <Directory Id="ProgramsDir" Name="Programs">
+          <Directory Id="INSTALLFOLDER" Name="wspackager">
+            <Component Id="Packager" Guid="B12D38D5-D3D2-4C18-83DC-FEE0062C6195">
+              <File Id="Cli" Name="wspackager.exe" Source="native\wspackager-win32-$(var.Cpu).exe" />
+              <RegistryValue Root="HKCU" Key="Software\SoftCreatR\wspackager" Name="Location"
+                             Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
+              <RemoveFolder Id="RemovePackager" On="uninstall" />
+              <RemoveFolder Id="RemoveEmptyParent" Directory="ProgramsDir" On="uninstall" />
+            </Component>
+            <Component Id="Explorer" Guid="7C4D8031-4A56-48D2-835E-91EC74171B73">
+              <RegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\SoftCreatR.wspackager" ForceDeleteOnUninstall="yes">
+                <RegistryValue Type="string" Value="Build WoltLab package" KeyPath="yes" />
+                <RegistryValue Name="Icon" Type="string" Value="[INSTALLFOLDER]wspackager.exe" />
+                <RegistryKey Key="command">
+                  <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]wspackager.exe&quot; --explorer-build &quot;%1\.&quot;" />
+                </RegistryKey>
+              </RegistryKey>
+              <RegistryKey Root="HKCU" Key="Software\Classes\Directory\Background\shell\SoftCreatR.wspackager" ForceDeleteOnUninstall="yes">
+                <RegistryValue Type="string" Value="Build WoltLab package" />
+                <RegistryValue Name="Icon" Type="string" Value="[INSTALLFOLDER]wspackager.exe" />
+                <RegistryKey Key="command">
+                  <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]wspackager.exe&quot; --explorer-build &quot;%V\.&quot;" />
+                </RegistryKey>
+              </RegistryKey>
+            </Component>
+            <Component Id="UserPath" Guid="8F9D8F45-48D1-432F-8902-449DF1593F96">
+              <Environment Id="PathEntry" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="no" Permanent="no" />
+              <RegistryValue Root="HKCU" Key="Software\SoftCreatR\wspackager" Name="UserPath"
+                             Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+            <Component Id="AutoUpdate" Guid="24F16559-361E-4ABA-91B1-F38D64F18C4A">
+              <RegistryValue Root="HKCU" Key="Software\SoftCreatR\wspackager" Name="AutoUpdate"
+                             Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </Directory>
+    <Feature Id="Core" Title="WoltLab Suite Packager" Description="Build packages from package.xml with the native command." Level="1" Absent="disallow" Display="expand">
+      <ComponentRef Id="Packager" />
+      <Feature Id="Menus" Title="File Explorer menus" Description="Build a WoltLab package from the selected folder or the background of the open folder." Level="1">
+        <ComponentRef Id="Explorer" />
+      </Feature>
+      <Feature Id="Path" Title="User PATH" Description="Make wspackager available in new terminal windows." Level="1">
+        <ComponentRef Id="UserPath" />
+      </Feature>
+      <Feature Id="Updates" Title="Automatic updates" Description="Check for stable releases after interactive builds, at most once per day." Level="2">
+        <ComponentRef Id="AutoUpdate" />
+      </Feature>
+    </Feature>
+    <UIRef Id="WixUI_FeatureTree" />
+  </Product>
+</Wix>

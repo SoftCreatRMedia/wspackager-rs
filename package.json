@@ -1,0 +1,46 @@
+{
+  "name": "@softcreatr/wspackager",
+  "version": "3.0.0",
+  "description": "Build WoltLab Suite packages from package.xml with the native Rust packager",
+  "type": "module",
+  "license": "MIT",
+  "author": "Sascha Greuel <sascha@softcreatr.de> (https://softcreatr.dev)",
+  "contributors": [
+    "Christopher Mühl <christopher@padarom.io> (https://padarom.io)"
+  ],
+  "repository": "github:SoftCreatRMedia/wspackager-rs",
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    }
+  },
+  "bin": {
+    "wspackager": "lib/bin.js"
+  },
+  "files": [
+    "lib",
+    "native"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "compile": "tsc -p tsconfig.json",
+    "build": "node scripts/build.mjs --release && npm run compile",
+    "test": "npm run build && vitest run",
+    "check": "cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked && npm test && npm run format:check",
+    "format:check": "prettier --check action.yml \"src/*.ts\" \"scripts/*.mjs\" \"test/*.js\" \"*.{md,json,ts}\" \".github/workflows/*.yml\"",
+    "prepack": "npm run compile && node scripts/verify.mjs",
+    "prepublishOnly": "node scripts/verify.mjs --all"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "prettier": "^3.10.1",
+    "tar": "^8.1.7",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

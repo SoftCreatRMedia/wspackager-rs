@@ -1,0 +1,12 @@
+/target/
+/native/
+/node_modules/
+/lib/
+/build/
+/.idea/
+*.tgz
+test/**/*.tar
+test/**/*.tar.gz
+!test/**/requirements/*.tar
+!test/**/requirements/*.tar.gz
+/dist/

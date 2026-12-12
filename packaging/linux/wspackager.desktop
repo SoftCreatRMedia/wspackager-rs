@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=WoltLab Suite Packager
+Exec=wspackager
+Icon=wspackager
+Categories=Development;
+Terminal=true
+NoDisplay=true
