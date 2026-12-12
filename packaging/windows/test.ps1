@@ -6,6 +6,7 @@ $msi = (Resolve-Path "$PSScriptRoot\..\..\dist\wspackager-win32-x64.msi").Path
 $keys = @(
     'HKCU:\Software\Classes\Directory\shell\SoftCreatR.wspackager',
     'HKCU:\Software\Classes\Directory\Background\shell\SoftCreatR.wspackager',
+    'HKCU:\Software\Classes\AppUserModelId\SoftCreatR.wspackager',
     'HKCU:\Software\SoftCreatR\wspackager'
 )
 foreach ($key in $keys) {
@@ -39,38 +40,58 @@ try {
         $matchesInPath = @((Get-UserSearchPath).Split(';') | Where-Object { $_.TrimEnd('\') -eq $dir })
         if ($matchesInPath.Count -ne 1) { throw 'User PATH is missing or duplicated' }
     } elseif ((Get-UserSearchPath) -cne $original) { throw 'Unexpected PATH change' }
+    $app = Get-ItemProperty -LiteralPath $keys[2]
+    $icon = Join-Path $dir 'wspackager.png'
+    if ($app.DisplayName -ne 'WoltLab Suite Packager' -or $app.IconUri -ne $icon -or !(Test-Path $icon)) {
+        throw 'Missing Windows notification identity or logo'
+    }
+    Add-Type -TypeDefinition @'
+using System.Runtime.InteropServices;
+public static class PackagerResources {
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    public static extern uint ExtractIconEx(string file, int index, System.IntPtr large, System.IntPtr small, uint count);
+}
+'@
+    if ([PackagerResources]::ExtractIconEx($exe, -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -lt 1) {
+        throw 'Executable has no embedded icons'
+    }
     foreach ($index in 0,1) {
         $key = $keys[$index]
+        if ((Get-ItemProperty -LiteralPath $key).Icon -ne ('"' + $exe + '",0')) {
+            throw "Incorrect Explorer icon for $key"
+        }
         $verb = (Get-Item -LiteralPath "$key\command").GetValue('')
         $placeholder = @('%1', '%V')[$index]
         if ($verb -ne ('"' + $exe + '" --explorer-build "' + $placeholder + '\."')) { throw "Unexpected command: $verb" }
         $source = Join-Path $root "Test & Projects $index"
         Copy-Item "$PSScriptRoot\..\..\test\simple-package" $source -Recurse
         $archive = Join-Path $source 'com.example.test_v1.0.0.tar.gz'
-        if (Test-Path $archive) { Remove-Item -LiteralPath $archive }
         $arguments = $verb.Substring($exe.Length + 3).Replace($placeholder, $source)
-        $proc = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
-        try {
-            for ($n = 0; $n -lt 100; ++$n) {
-                $proc.Refresh()
-                if ($proc.HasExited -or $proc.MainWindowHandle -ne 0) { break }
-                Start-Sleep -Milliseconds 100
+        foreach ($expected in 0,1) {
+            if (Test-Path $archive) { Remove-Item -LiteralPath $archive }
+            if ($expected -eq 1) { Remove-Item -LiteralPath (Join-Path $source 'package.xml') }
+            $start = [Diagnostics.ProcessStartInfo]::new($exe, $arguments)
+            $start.UseShellExecute = $false
+            $proc = [Diagnostics.Process]::Start($start)
+            try {
+                # An Explorer build must finish without waiting for a user to dismiss a dialog.
+                if (!$proc.WaitForExit(10000)) { throw "Explorer command blocked for $key" }
+                if ($proc.ExitCode -ne $expected -or (Test-Path $archive) -ne ($expected -eq 0)) {
+                    throw "Unexpected build result for $key (exit $($proc.ExitCode))"
+                }
+            } finally {
+                if (!$proc.HasExited) { $proc.Kill() }
+                $proc.Dispose()
             }
-            if (!(Test-Path -LiteralPath $archive)) { throw "Missing archive from $key" }
-            if (!$proc.HasExited) { $null = $proc.CloseMainWindow() }
-            if (!$proc.WaitForExit(5000)) { throw 'Could not close the result dialog' }
-            if ($proc.ExitCode -ne 0) { throw 'Explorer build failed' }
-            Write-Output "Verified $key"
-        } finally {
-            if (!$proc.HasExited) { $proc.Kill() }
         }
+        Write-Output "Verified nonblocking success and failure for $key"
     }
 } finally {
     if ($installed) {
         $result = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
         if ($result.ExitCode -ne 0) { throw 'Uninstall failed' }
     }
-    if (Test-Path $exe) { throw 'Executable was not removed' }
+    if ((Test-Path $exe) -or (Test-Path (Join-Path $dir 'wspackager.png'))) { throw 'Installed files were not removed' }
     foreach ($key in $keys) {
         if (Test-Path -LiteralPath $key) { throw "Uninstall left $key behind" }
     }

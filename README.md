@@ -47,8 +47,10 @@ architecture, `x64` or `arm64`.
   installer offers Explorer integration, user PATH, and optional automatic
   updates. Right-click a folder or the background of an open folder and choose
   **Build WoltLab package**. Windows 11 may list it under **Show more options**.
-  The result dialog shows the archive path or the build error. Remove the
-  program via Installed apps. For a silent install use
+  Both shortcuts run the same command. Windows notifications show the archive
+  path and size or the build error without interrupting your work. Notification
+  preferences for **WoltLab Suite Packager** apply. Remove the program via
+  Installed apps. For a silent install use
   `msiexec /i wspackager-win32-x64.msi /qn ADDLOCAL=Core,Menus,Path,Updates`.
 - **Linux AppImage** — Run `chmod +x wspackager-linux-x64.AppImage`, then
   execute the file in the package directory. If FUSE is unavailable, pass

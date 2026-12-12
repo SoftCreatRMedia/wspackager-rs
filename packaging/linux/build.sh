@@ -14,6 +14,7 @@ for arch in x64 arm64; do
   name=wspackager-linux-$arch
   pkg="$work/$arch"
   install -Dm755 "native/$name" "$pkg/usr/bin/wspackager"
+  install -Dm644 assets/wspackager-256.png "$pkg/usr/share/icons/hicolor/256x256/apps/wspackager.png"
   install -Dm644 LICENSE "$pkg/usr/share/doc/wspackager/copyright"
   install -Dm644 README.md "$pkg/usr/share/doc/wspackager/README.md"
   for unit in service timer; do
@@ -39,8 +40,9 @@ CONTROL
   app="$work/$arch.AppDir"
   install -Dm755 "native/$name" "$app/usr/bin/wspackager"
   ln -s usr/bin/wspackager "$app/AppRun"
-  cp packaging/linux/wspackager.{desktop,svg} "$app/"
-  ln -s wspackager.svg "$app/.DirIcon"
+  cp packaging/linux/wspackager.desktop "$app/"
+  cp assets/wspackager-256.png "$app/wspackager.png"
+  ln -s wspackager.png "$app/.DirIcon"
   runtime="$work/runtime-$cpu"
   curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 \
     "https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-$cpu" -o "$runtime"

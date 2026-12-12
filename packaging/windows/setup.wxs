@@ -4,8 +4,13 @@
            Manufacturer="SoftCreatR" UpgradeCode="BF02A5FF-DA00-4E66-9D24-247E224CC3CD">
     <Package InstallerVersion="500" Compressed="yes" InstallScope="perUser" InstallPrivileges="limited"
              Description="WoltLab Suite Packager for Windows $(var.Cpu)" />
-    <MajorUpgrade DowngradeErrorMessage="A newer version of WoltLab Suite Packager is already installed." />
+    <!-- Development builds may share a version. Replace the existing product in place. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of WoltLab Suite Packager is already installed." />
     <MediaTemplate EmbedCab="yes" />
+    <Icon Id="wspackager.ico" SourceFile="assets\wspackager.ico" />
+    <Property Id="ARPPRODUCTICON" Value="wspackager.ico" />
+    <WixVariable Id="WixUIBannerBmp" Value="build\banner.bmp" />
+    <WixVariable Id="WixUIDialogBmp" Value="build\dialog.bmp" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/SoftCreatRMedia/wspackager-rs" />
     <Property Id="INSTALLFOLDER" Secure="yes">
@@ -25,17 +30,25 @@
             <Component Id="Explorer" Guid="7C4D8031-4A56-48D2-835E-91EC74171B73">
               <RegistryKey Root="HKCU" Key="Software\Classes\Directory\shell\SoftCreatR.wspackager" ForceDeleteOnUninstall="yes">
                 <RegistryValue Type="string" Value="Build WoltLab package" KeyPath="yes" />
-                <RegistryValue Name="Icon" Type="string" Value="[INSTALLFOLDER]wspackager.exe" />
+                <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLFOLDER]wspackager.exe&quot;,0" />
                 <RegistryKey Key="command">
                   <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]wspackager.exe&quot; --explorer-build &quot;%1\.&quot;" />
                 </RegistryKey>
               </RegistryKey>
               <RegistryKey Root="HKCU" Key="Software\Classes\Directory\Background\shell\SoftCreatR.wspackager" ForceDeleteOnUninstall="yes">
                 <RegistryValue Type="string" Value="Build WoltLab package" />
-                <RegistryValue Name="Icon" Type="string" Value="[INSTALLFOLDER]wspackager.exe" />
+                <RegistryValue Name="Icon" Type="string" Value="&quot;[INSTALLFOLDER]wspackager.exe&quot;,0" />
                 <RegistryKey Key="command">
                   <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]wspackager.exe&quot; --explorer-build &quot;%V\.&quot;" />
                 </RegistryKey>
+              </RegistryKey>
+            </Component>
+            <Component Id="Notifications" Guid="FC752754-C8DE-42AE-A862-7DB5203F4E15">
+              <File Id="NotificationIcon" Name="wspackager.png" Source="assets\wspackager-256.png" />
+              <RegistryKey Root="HKCU" Key="Software\Classes\AppUserModelId\SoftCreatR.wspackager">
+                <RegistryValue Name="DisplayName" Type="string" Value="WoltLab Suite Packager" KeyPath="yes" />
+                <RegistryValue Name="IconUri" Type="string" Value="[#NotificationIcon]" />
+                <RegistryValue Name="IconBackgroundColor" Type="string" Value="transparent" />
               </RegistryKey>
             </Component>
             <Component Id="UserPath" Guid="8F9D8F45-48D1-432F-8902-449DF1593F96">
@@ -55,6 +68,7 @@
       <ComponentRef Id="Packager" />
       <Feature Id="Menus" Title="File Explorer menus" Description="Build a WoltLab package from the selected folder or the background of the open folder." Level="1">
         <ComponentRef Id="Explorer" />
+        <ComponentRef Id="Notifications" />
       </Feature>
       <Feature Id="Path" Title="User PATH" Description="Make wspackager available in new terminal windows." Level="1">
         <ComponentRef Id="UserPath" />
