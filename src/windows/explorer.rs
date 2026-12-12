@@ -1,11 +1,17 @@
 //! Reveal a built archive without evaluating a command line or opening the file.
 use ::windows::{
     Win32::{
+        Foundation::HWND,
         System::Com::{
-            CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
-            CoTaskMemFree, CoUninitialize, IServiceProvider,
+            CLSCTX_INPROC_SERVER, CLSCTX_LOCAL_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance,
+            CoInitializeEx, CoTaskMemFree, CoUninitialize, IServiceProvider,
         },
         UI::{
+            Accessibility::{
+                CUIAutomation, IUIAutomation, IUIAutomationSelectionItemPattern,
+                TreeScope_Descendants, UIA_ControlTypePropertyId, UIA_SelectionItemPatternId,
+                UIA_TabControlTypeId, UIA_TabItemControlTypeId,
+            },
             Shell::{
                 Common::ITEMIDLIST, IFolderView, ILFindLastID, ILIsEqual, IPersistFolder2,
                 IShellBrowser, IShellWindows, SHOpenFolderAndSelectItems, SHParseDisplayName,
@@ -13,8 +19,7 @@ use ::windows::{
                 SVSI_SELECT, ShellWindows,
             },
             WindowsAndMessaging::{
-                GA_ROOT, GetAncestor, IsIconic, IsWindowVisible, SW_RESTORE, SetForegroundWindow,
-                ShowWindow,
+                GA_ROOT, GetAncestor, IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
             },
         },
     },
@@ -40,9 +45,47 @@ impl Drop for Item {
     }
 }
 
+// A Windows 11 folder view may be visible to the shell even when another
+// tab is active. Search only the tab strip and match the full folder path.
+fn activate_tab(window: HWND, parent: &Path) -> Result<()> {
+    // SAFETY: the window belongs to the matched shell view, and the UI Automation
+    // interfaces are confined to the COM apartment initialized by reveal().
+    unsafe {
+        let automation: IUIAutomation =
+            CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+        let root = automation.ElementFromHandle(window)?;
+        let strip = automation
+            .CreatePropertyCondition(UIA_ControlTypePropertyId, &UIA_TabControlTypeId.0.into())?;
+        let tabs = root.FindFirst(TreeScope_Descendants, &strip)?;
+        let tab = automation.CreatePropertyCondition(
+            UIA_ControlTypePropertyId,
+            &UIA_TabItemControlTypeId.0.into(),
+        )?;
+        let items = tabs.FindAll(TreeScope_Descendants, &tab)?;
+        let destination = parent.to_string_lossy();
+        for index in 0..items.Length()? {
+            let item = items.GetElement(index)?;
+            if item
+                .CurrentName()?
+                .to_string()
+                .eq_ignore_ascii_case(&destination)
+            {
+                let pattern: IUIAutomationSelectionItemPattern =
+                    item.GetCurrentPatternAs(UIA_SelectionItemPatternId)?;
+                if !pattern.CurrentIsSelected()?.as_bool() {
+                    pattern.Select()?;
+                }
+                break;
+            }
+        }
+        Ok(())
+    }
+}
+
 fn select_in_window(
     windows: &IShellWindows,
     index: i32,
+    parent: &Path,
     folder: &Item,
     file: &Item,
 ) -> Result<bool> {
@@ -60,13 +103,14 @@ fn select_in_window(
 
         let pane = view.GetWindow()?;
         let window = GetAncestor(pane, GA_ROOT);
-        // Let the shell activate a hidden tab instead of selecting an invisible item.
-        if window.is_invalid() || !IsWindowVisible(pane).as_bool() {
+        if window.is_invalid() {
             return Ok(false);
         }
         if IsIconic(window).as_bool() {
             let _ = ShowWindow(window, SW_RESTORE);
         }
+        // Older Explorer versions have no tab strip.
+        let _ = activate_tab(window, parent);
         let flags = SVSI_SELECT.0 | SVSI_DESELECTOTHERS.0 | SVSI_ENSUREVISIBLE.0 | SVSI_FOCUSED.0;
         view.SelectItem(ILFindLastID(file.0), flags as u32)?;
         // Windows controls foreground permission. A denied request must not open a duplicate.
@@ -86,7 +130,7 @@ fn select_existing(path: &Path, file: &Item) -> Result<bool> {
         unsafe { CoCreateInstance(&ShellWindows, None, CLSCTX_LOCAL_SERVER)? };
     let count = unsafe { windows.Count()? };
     // A view may close while enumerating, or belong to a different shell extension.
-    Ok((0..count).any(|i| select_in_window(&windows, i, &folder, file).unwrap_or(false)))
+    Ok((0..count).any(|i| select_in_window(&windows, i, parent, &folder, file).unwrap_or(false)))
 }
 
 pub fn reveal(path: &Path) -> Result<()> {
