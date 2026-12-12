@@ -5,28 +5,28 @@
 1 RT_MANIFEST "packaging/windows/setup/wizard.manifest"
 2 BITMAP "build/panel.bmp"
 
-100 DIALOGEX 0, 0, 414, 266
+100 DIALOGEX 0, 0, 452, 266
 STYLE DS_SETFONT | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "WoltLab Suite Packager Setup"
 FONT 9, "Segoe UI"
 BEGIN
     CONTROL "", 101, "Static", SS_OWNERDRAW, 0, 0, 143, 266
-    LTEXT "", 102, 164, 20, 230, 12
-    LTEXT "WoltLab Suite Packager", 103, 163, 36, 241, 24
-    LTEXT "Choose how to build packages on this PC.", 104, 164, 63, 235, 16
+    LTEXT "", 102, 168, 20, 260, 12
+    LTEXT "WoltLab Suite Packager", 103, 167, 36, 261, 24
+    LTEXT "Choose how to build packages on this PC.", 104, 168, 63, 260, 16
 
-    AUTOCHECKBOX "Integrate with File &Explorer", 110, 164, 90, 233, 13
-    LTEXT "Build from a folder's right-click menu.", 111, 176, 105, 226, 13
-    AUTOCHECKBOX "Add wspackager to &PATH", 112, 164, 127, 233, 13
-    LTEXT "Run the command from any new terminal.", 113, 176, 142, 226, 13
-    AUTOCHECKBOX "Enable automatic &updates", 114, 164, 164, 233, 13
-    LTEXT "Check for stable updates once a day after a build.", 115, 176, 179, 226, 15
-    LTEXT "", 116, 164, 204, 230, 13, SS_PATHELLIPSIS | SS_NOPREFIX
-    PUSHBUTTON "&Licenses", 117, 164, 230, 62, 21
-    PUSHBUTTON "Cancel", IDCANCEL, 258, 230, 58, 21
-    DEFPUSHBUTTON "Install", IDOK, 323, 230, 71, 21
+    AUTOCHECKBOX "Integrate with File &Explorer", 110, 168, 90, 260, 13
+    LTEXT "Build from a folder's right-click menu.", 111, 180, 105, 248, 13
+    AUTOCHECKBOX "Add wspackager to &PATH", 112, 168, 127, 260, 13
+    LTEXT "Run the command from any new terminal.", 113, 180, 142, 248, 13
+    AUTOCHECKBOX "Enable automatic &updates", 114, 168, 164, 260, 13
+    LTEXT "Check for stable updates once a day after a build.", 115, 180, 179, 248, 15
+    LTEXT "", 116, 168, 204, 260, 13, SS_PATHELLIPSIS | SS_NOPREFIX
+    PUSHBUTTON "&Licenses", 117, 168, 230, 62, 21
+    PUSHBUTTON "Cancel", IDCANCEL, 290, 230, 58, 21
+    DEFPUSHBUTTON "Install", IDOK, 357, 230, 71, 21
 
-    EDITTEXT 120, 164, 66, 230, 149, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | NOT WS_VISIBLE
-    LTEXT "", 121, 164, 91, 230, 93, SS_NOPREFIX | NOT WS_VISIBLE
-    CONTROL "", 122, PROGRESS_CLASS, PBS_MARQUEE | NOT WS_VISIBLE, 164, 95, 230, 6
+    EDITTEXT 120, 168, 66, 260, 149, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | NOT WS_VISIBLE
+    LTEXT "", 121, 168, 91, 260, 93, SS_NOPREFIX | NOT WS_VISIBLE
+    CONTROL "", 122, PROGRESS_CLASS, PBS_MARQUEE | NOT WS_VISIBLE, 168, 95, 260, 6
 END

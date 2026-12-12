@@ -87,10 +87,10 @@ pub fn apply(hwnd: HWND) {
         handle
     };
     replace([
-        set(&[103], 27, true),
-        set(&[110, 112, 114], 16, true),
-        set(&[102, 1], 14, true),
-        set(&[104, 111, 113, 115, 120, 121], 15, false),
-        set(&[116, 117, 2], 14, false),
+        set(&[103], 24, true),
+        set(&[110, 112, 114], 15, true),
+        set(&[102, 1], 13, true),
+        set(&[104, 111, 113, 115, 120, 121], 14, false),
+        set(&[116, 117, 2], 13, false),
     ]);
 }
