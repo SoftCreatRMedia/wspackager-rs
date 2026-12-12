@@ -47,6 +47,13 @@
               <File Id="NotificationIcon" Name="wspackager.png" Source="assets\wspackager-256.png" />
               <File Id="SuccessIcon" Name="success.png" Source="build\success.png" />
               <File Id="ErrorIcon" Name="error.png" Source="build\error.png" />
+              <RegistryKey Root="HKCU" Key="Software\Classes\wspackager-show" ForceDeleteOnUninstall="yes">
+                <RegistryValue Type="string" Value="URL:Show WoltLab package in File Explorer" />
+                <RegistryValue Type="string" Name="URL Protocol" Value="" />
+                <RegistryKey Key="shell\open\command">
+                  <RegistryValue Type="string" Value="&quot;[INSTALLFOLDER]wspackager.exe&quot; --show-package &quot;%1&quot;" />
+                </RegistryKey>
+              </RegistryKey>
               <RegistryKey Root="HKCU" Key="Software\Classes\wspackager-log" ForceDeleteOnUninstall="yes">
                 <RegistryValue Type="string" Value="URL:WoltLab Suite Packager build log" />
                 <RegistryValue Type="string" Name="URL Protocol" Value="" />

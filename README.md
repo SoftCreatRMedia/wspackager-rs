@@ -47,9 +47,11 @@ architecture, `x64` or `arm64`.
   installer offers Explorer integration, user PATH, and optional automatic
   updates. Right-click a folder or the background of an open folder and choose
   **Build WoltLab package**. Windows 11 may list it under **Show more options**.
-  Both menu entries run the same command. A green checkmark indicates a
-  successful build and a red X indicates a failure. Click a failure notification
-  to open that build's log in Notepad. Windows notification preferences for
+  Both menu entries run the same command. Click a green success notification
+  to select the generated archive in File Explorer. If the destination folder
+  is already open, wspackager brings that window forward and selects the file.
+  Click a red failure notification to open that build's log in Notepad.
+  Windows notification preferences for
   **WoltLab Suite Packager** apply. Remove the program via Installed apps.
   For a silent install use
   `msiexec /i wspackager-win32-x64.msi /qn ADDLOCAL=Core,Menus,Path,Updates`.
@@ -82,7 +84,12 @@ or Windows installation, a successful interactive build starts a background
 check at most once a day. CI, `--json`, `--quiet`, and the JavaScript API skip
 background checks. Use `--check-update` to see connection or release errors.
 
-## Explorer build logs
+## Explorer notifications and logs
+
+Each successful Explorer build saves the archive path under
+`%LOCALAPPDATA%\wspackager\notifications`. The notification carries a random
+ID. If the archive has been moved or deleted, clicking the notification leaves
+Explorer unchanged.
 
 Each failed Explorer build writes a separate diagnostic file under
 `%LOCALAPPDATA%\wspackager\logs`. It includes the UTC timestamp, packager
@@ -90,10 +97,11 @@ version, source folder, error code and full error details. Malformed XML
 reports include the parser's line, column and explanation. If a log cannot
 be written, the notification still shows the error.
 
-The notification and log link expire after 24 hours. The next Explorer build
-or log activation removes expired files. The `wspackager-log:` handler accepts
-only a generated log ID. Successful builds, direct CLI calls and the JavaScript
-API do not create these files.
+Both kinds of notification link expire after 24 hours. The next Explorer
+build or notification activation removes expired path records and logs.
+Generated archives are never removed by this cleanup. The `wspackager-show:`
+and `wspackager-log:` handlers accept only their own generated IDs.
+Direct CLI calls and the JavaScript API do not create these records.
 
 ## Get started
 

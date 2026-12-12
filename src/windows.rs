@@ -1,3 +1,5 @@
+mod explorer;
+mod links;
 mod log;
 
 use ::windows::{
@@ -42,7 +44,7 @@ pub fn system32() -> io::Result<PathBuf> {
 }
 
 enum Outcome<'a> {
-    Success,
+    Success(Option<&'a str>),
     Failure(Option<&'a str>),
 }
 
@@ -51,7 +53,7 @@ fn icon_uri(outcome: &Outcome<'_>) -> Option<HSTRING> {
     use windows_sys::Win32::UI::Shell::UrlCreateFromPathW;
 
     let filename = match outcome {
-        Outcome::Success => "success.png",
+        Outcome::Success(_) => "success.png",
         Outcome::Failure(_) => "error.png",
     };
     let path = env::current_exe().ok()?.with_file_name(filename);
@@ -79,13 +81,17 @@ fn notification_content(
     fields.Item(0)?.SetInnerText(&HSTRING::from(title))?;
     fields.Item(1)?.SetInnerText(&HSTRING::from(detail))?;
     let binding = xml.GetElementsByTagName(h!("binding"))?.Item(0)?;
-    if let Outcome::Failure(Some(uri)) = outcome {
+    let (link, message) = match outcome {
+        Outcome::Success(uri) => (uri, h!("Click to show the package in File Explorer")),
+        Outcome::Failure(uri) => (uri, h!("Click to open the error log")),
+    };
+    if let Some(uri) = link {
         let root = xml.DocumentElement()?;
         root.SetAttribute(h!("activationType"), h!("protocol"))?;
         root.SetAttribute(h!("launch"), &HSTRING::from(*uri))?;
         let hint = xml.CreateElement(h!("text"))?;
         hint.SetAttribute(h!("placement"), h!("attribution"))?;
-        hint.SetInnerText(h!("Click to open the error log"))?;
+        hint.SetInnerText(message)?;
         binding.AppendChild(&hint)?;
     }
     if let Some(uri) = icon_uri(outcome) {
@@ -107,7 +113,7 @@ fn expires_at() -> WindowsResult<IReference<DateTime>> {
     // Both Windows time formats count 100 ns ticks since 1601.
     let ticks = ((now.dwHighDateTime as i64) << 32) | now.dwLowDateTime as i64;
     PropertyValue::CreateDateTime(DateTime {
-        UniversalTime: ticks + log::LIFETIME.as_secs() as i64 * 10_000_000,
+        UniversalTime: ticks + links::LIFETIME.as_secs() as i64 * 10_000_000,
     })?
     .cast()
 }
@@ -119,7 +125,7 @@ fn notify(title: &str, detail: &str, outcome: Outcome<'_>) -> WindowsResult<()> 
     let result = (|| {
         let xml = notification_content(title, detail, &outcome)?;
         let toast = ToastNotification::CreateToastNotification(&xml)?;
-        if let Outcome::Failure(Some(_)) = outcome {
+        if let Outcome::Success(Some(_)) | Outcome::Failure(Some(_)) = outcome {
             toast.SetExpirationTime(&expires_at()?)?;
         }
         ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))?.Show(&toast)
@@ -135,19 +141,23 @@ fn explorer(path: &str) -> io::Result<String> {
         destination: path.into(),
         ..Options::default()
     };
-    let logs = log::prepare();
     let result = run(&options);
     let feedback = match &result {
         Ok(build) => {
             crate::update::background();
+            let path = build.result.path.to_string_lossy();
+            let uri = links::ARCHIVE.save(&path);
+            if let Err(failure) = &uri {
+                let _ = writeln!(io::stderr(), "Cannot save the package location: {failure}");
+            }
             notify(
                 &format!("Package generated ({})", build.result.filesize),
-                &build.result.path.to_string_lossy(),
-                Outcome::Success,
+                &path,
+                Outcome::Success(uri.as_deref().ok()),
             )
         }
         Err(err) => {
-            let uri = logs.and_then(|folder| log::write(&folder, &options.source, err));
+            let uri = log::write(&options.source, err);
             if let Err(failure) = &uri {
                 let _ = writeln!(io::stderr(), "Cannot save the build log: {failure}");
             }
@@ -172,11 +182,13 @@ pub fn command(args: &[String]) -> Option<io::Result<String>> {
     let action = match cmd.as_str() {
         "--explorer-build" => explorer,
         "--open-log" => log::open,
+        "--show-package" => links::show,
         _ => return None,
     };
     // SAFETY: shell actions run in a dedicated process and do not need a console.
     unsafe {
         FreeConsole();
     }
+    links::cleanup();
     Some(action(value))
 }

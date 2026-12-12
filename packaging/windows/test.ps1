@@ -8,6 +8,7 @@ $keys = @(
     'HKCU:\Software\Classes\Directory\Background\shell\SoftCreatR.wspackager',
     'HKCU:\Software\Classes\AppUserModelId\SoftCreatR.wspackager',
     'HKCU:\Software\Classes\wspackager-log',
+    'HKCU:\Software\Classes\wspackager-show',
     'HKCU:\Software\SoftCreatR\wspackager'
 )
 foreach ($key in $keys) {
@@ -58,10 +59,13 @@ public static class PackagerResources {
     }
     $protocol = (Get-Item -LiteralPath ($keys[3] + '\shell\open\command')).GetValue('')
     if ($protocol -ne ('"' + $exe + '" --open-log "%1"')) { throw 'Incorrect log protocol handler' }
+    $show = (Get-Item -LiteralPath ($keys[4] + '\shell\open\command')).GetValue('')
+    if ($show -ne ('"' + $exe + '" --show-package "%1"')) { throw 'Incorrect archive protocol handler' }
     foreach ($name in 'success.png','error.png') {
         if (!(Test-Path -LiteralPath (Join-Path $dir $name))) { throw "Missing $name" }
     }
     $logs = Join-Path $root 'wspackager\logs'
+    $links = Join-Path $root 'wspackager\notifications'
     foreach ($index in 0,1) {
         $key = $keys[$index]
         if ((Get-ItemProperty -LiteralPath $key).Icon -ne ('"' + $exe + '",0')) {
@@ -86,6 +90,12 @@ public static class PackagerResources {
                 if ($proc.ExitCode -ne $expected -or (Test-Path $archive) -ne ($expected -eq 0)) {
                     throw "Unexpected build result for $key (exit $($proc.ExitCode))"
                 }
+                $locations = @(Get-ChildItem -LiteralPath $links -Filter '*.path')
+                if ($locations.Count -ne ($index + 1)) { throw 'Expected one archive link per successful build only' }
+                $matching = @($locations | Where-Object {
+                    $_.Name -match '^[a-f0-9]{32}\.path$' -and (Get-Content -LiteralPath $_.FullName -Raw -Encoding utf8) -eq $archive
+                })
+                if ($matching.Count -ne 1) { throw 'Notification does not identify the exact output archive' }
                 $reports = @(Get-ChildItem -LiteralPath $logs -Filter '*.log' -ErrorAction SilentlyContinue)
                 if ($reports.Count -ne ($index + $expected)) { throw 'Expected one log per failed build only' }
                 if ($expected -eq 1) {

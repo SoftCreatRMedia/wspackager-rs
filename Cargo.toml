@@ -33,7 +33,16 @@ lto = "thin"
 self-replace = "1.5"
 winreg = "0.56"
 windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_System_SystemInformation", "Win32_UI_Shell"] }
-windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Win32_System_WinRT"] }
+windows = { version = "0.62", features = [
+    "Data_Xml_Dom",
+    "UI_Notifications",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_System_Variant",
+    "Win32_System_WinRT",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [target.'cfg(windows)'.build-dependencies]
 embed-resource = "3"
