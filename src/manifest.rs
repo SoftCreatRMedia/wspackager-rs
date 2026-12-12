@@ -81,7 +81,13 @@ impl Xml {
     }
 
     fn document(&self) -> Result<Document<'_>> {
-        Document::parse(&self.text).map_err(|_| Self::invalid(self.kind, &self.file))
+        Document::parse(&self.text).map_err(|err| {
+            let mut error = Self::invalid(self.kind, &self.file);
+            error.meta["line"] = json!(err.pos().row);
+            error.meta["column"] = json!(err.pos().col);
+            error.meta["reason"] = json!(err.to_string());
+            error
+        })
     }
 
     fn structure(&self, field: &str) -> Error {

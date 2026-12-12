@@ -194,3 +194,18 @@ fn special_files_are_rejected_before_reading_them() {
     let error = run(&options(root)).unwrap_err();
     assert_eq!(error.code.as_deref(), Some("SOURCE_FILE_TYPE_INVALID"));
 }
+
+#[test]
+fn malformed_xml_reports_the_parser_location() {
+    let root = tempfile::tempdir().unwrap();
+    write(
+        root.path(),
+        "package.xml",
+        "<package>\n  <name>test</invalid>\n</package>",
+    );
+    let error = run(&options(root.path())).unwrap_err();
+    assert_eq!(error.code.as_deref(), Some("PACKAGE_XML_INVALID"));
+    assert_eq!(error.meta["line"], 2);
+    assert!(error.meta["column"].as_u64().unwrap() > 0);
+    assert!(error.meta["reason"].as_str().unwrap().contains("invalid"));
+}

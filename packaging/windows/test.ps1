@@ -7,6 +7,7 @@ $keys = @(
     'HKCU:\Software\Classes\Directory\shell\SoftCreatR.wspackager',
     'HKCU:\Software\Classes\Directory\Background\shell\SoftCreatR.wspackager',
     'HKCU:\Software\Classes\AppUserModelId\SoftCreatR.wspackager',
+    'HKCU:\Software\Classes\wspackager-log',
     'HKCU:\Software\SoftCreatR\wspackager'
 )
 foreach ($key in $keys) {
@@ -55,6 +56,12 @@ public static class PackagerResources {
     if ([PackagerResources]::ExtractIconEx($exe, -1, [IntPtr]::Zero, [IntPtr]::Zero, 0) -lt 1) {
         throw 'Executable has no embedded icons'
     }
+    $protocol = (Get-Item -LiteralPath ($keys[3] + '\shell\open\command')).GetValue('')
+    if ($protocol -ne ('"' + $exe + '" --open-log "%1"')) { throw 'Incorrect log protocol handler' }
+    foreach ($name in 'success.png','error.png') {
+        if (!(Test-Path -LiteralPath (Join-Path $dir $name))) { throw "Missing $name" }
+    }
+    $logs = Join-Path $root 'wspackager\logs'
     foreach ($index in 0,1) {
         $key = $keys[$index]
         if ((Get-ItemProperty -LiteralPath $key).Icon -ne ('"' + $exe + '",0')) {
@@ -79,6 +86,15 @@ public static class PackagerResources {
                 if ($proc.ExitCode -ne $expected -or (Test-Path $archive) -ne ($expected -eq 0)) {
                     throw "Unexpected build result for $key (exit $($proc.ExitCode))"
                 }
+                $reports = @(Get-ChildItem -LiteralPath $logs -Filter '*.log' -ErrorAction SilentlyContinue)
+                if ($reports.Count -ne ($index + $expected)) { throw 'Expected one log per failed build only' }
+                if ($expected -eq 1) {
+                    $matching = @($reports | Where-Object {
+                        $report = Get-Content -LiteralPath $_.FullName -Raw
+                        $_.Name -match '^[a-f0-9]{32}\.log$' -and $report.Contains($source) -and $report.Contains('PACKAGE_XML_INACCESSIBLE')
+                    })
+                    if ($matching.Count -ne 1) { throw 'Missing diagnostics for the failed package' }
+                }
             } finally {
                 if (!$proc.HasExited) { $proc.Kill() }
                 $proc.Dispose()
@@ -91,7 +107,9 @@ public static class PackagerResources {
         $result = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
         if ($result.ExitCode -ne 0) { throw 'Uninstall failed' }
     }
-    if ((Test-Path $exe) -or (Test-Path (Join-Path $dir 'wspackager.png'))) { throw 'Installed files were not removed' }
+    foreach ($name in 'wspackager.exe','wspackager.png','success.png','error.png') {
+        if (Test-Path -LiteralPath (Join-Path $dir $name)) { throw "Uninstall left $name behind" }
+    }
     foreach ($key in $keys) {
         if (Test-Path -LiteralPath $key) { throw "Uninstall left $key behind" }
     }

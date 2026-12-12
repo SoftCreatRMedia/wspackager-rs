@@ -36,6 +36,38 @@ try {
     Write-SetupArtwork 'dialog' 312 19 92 128
 } finally { $logo.Dispose() }
 
+# Windows scales the notification's appLogoOverride down to the system icon size.
+function Write-StatusIcon([string]$Name, [string]$Color) {
+    $canvas = [Drawing.Bitmap]::new(192, 192)
+    $graphics = [Drawing.Graphics]::FromImage($canvas)
+    $fill = [Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($Color))
+    $pen = [Drawing.Pen]::new([Drawing.Color]::White, 17)
+    try {
+        $graphics.SmoothingMode = [Drawing.Drawing2D.SmoothingMode]::AntiAlias
+        $graphics.FillEllipse($fill, 4, 4, 184, 184)
+        $pen.StartCap = $pen.EndCap = [Drawing.Drawing2D.LineCap]::Round
+        $pen.LineJoin = [Drawing.Drawing2D.LineJoin]::Round
+        if ($Name -eq 'success') {
+            $graphics.DrawLines($pen, [Drawing.Point[]]@(
+                [Drawing.Point]::new(48, 98),
+                [Drawing.Point]::new(81, 130),
+                [Drawing.Point]::new(145, 63)
+            ))
+        } else {
+            $graphics.DrawLine($pen, 60, 60, 132, 132)
+            $graphics.DrawLine($pen, 60, 132, 132, 60)
+        }
+        $canvas.Save("$PWD\build\$Name.png", [Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $pen.Dispose()
+        $fill.Dispose()
+        $graphics.Dispose()
+        $canvas.Dispose()
+    }
+}
+Write-StatusIcon 'success' '#13844F'
+Write-StatusIcon 'error' '#D4363E'
+
 foreach ($cpu in 'x64', 'arm64') {
     & "$WixBin\candle.exe" -nologo -arch $cpu "-dCpu=$cpu" "-dVersion=$version" -out "build\$cpu.wixobj" packaging\windows\setup.wxs
     if ($LASTEXITCODE) { throw 'WiX compilation failed' }

@@ -47,10 +47,11 @@ architecture, `x64` or `arm64`.
   installer offers Explorer integration, user PATH, and optional automatic
   updates. Right-click a folder or the background of an open folder and choose
   **Build WoltLab package**. Windows 11 may list it under **Show more options**.
-  Both shortcuts run the same command. Windows notifications show the archive
-  path and size or the build error without interrupting your work. Notification
-  preferences for **WoltLab Suite Packager** apply. Remove the program via
-  Installed apps. For a silent install use
+  Both menu entries run the same command. A green checkmark indicates a
+  successful build and a red X indicates a failure. Click a failure notification
+  to open that build's log in Notepad. Windows notification preferences for
+  **WoltLab Suite Packager** apply. Remove the program via Installed apps.
+  For a silent install use
   `msiexec /i wspackager-win32-x64.msi /qn ADDLOCAL=Core,Menus,Path,Updates`.
 - **Linux AppImage** — Run `chmod +x wspackager-linux-x64.AppImage`, then
   execute the file in the package directory. If FUSE is unavailable, pass
@@ -80,6 +81,19 @@ Automatic checks are off by default. When enabled for a standalone, AppImage,
 or Windows installation, a successful interactive build starts a background
 check at most once a day. CI, `--json`, `--quiet`, and the JavaScript API skip
 background checks. Use `--check-update` to see connection or release errors.
+
+## Explorer build logs
+
+Each failed Explorer build writes a separate diagnostic file under
+`%LOCALAPPDATA%\wspackager\logs`. It includes the UTC timestamp, packager
+version, source folder, error code and full error details. Malformed XML
+reports include the parser's line, column and explanation. If a log cannot
+be written, the notification still shows the error.
+
+The notification and log link expire after 24 hours. The next Explorer build
+or log activation removes expired files. The `wspackager-log:` handler accepts
+only a generated log ID. Successful builds, direct CLI calls and the JavaScript
+API do not create these files.
 
 ## Get started
 

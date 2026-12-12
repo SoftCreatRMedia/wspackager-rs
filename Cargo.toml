@@ -32,7 +32,7 @@ lto = "thin"
 [target.'cfg(windows)'.dependencies]
 self-replace = "1.5"
 winreg = "0.56"
-windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_System_SystemInformation"] }
+windows-sys = { version = "0.61", features = ["Win32_System_Console", "Win32_System_SystemInformation", "Win32_UI_Shell"] }
 windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications", "Win32_System_WinRT"] }
 
 [target.'cfg(windows)'.build-dependencies]

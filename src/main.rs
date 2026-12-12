@@ -197,7 +197,9 @@ fn status(result: io::Result<String>) -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(err) => {
-            eprintln!("{err}");
+            // Explorer may already have detached the console.
+            use std::io::Write;
+            let _ = writeln!(io::stderr(), "{err}");
             ExitCode::FAILURE
         }
     }
