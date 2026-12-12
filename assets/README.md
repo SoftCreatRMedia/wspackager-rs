@@ -11,3 +11,8 @@ it with ImageMagick, run this command from the repository root.
 ```sh
 convert assets/wspackager.png -define icon:auto-resize=256,128,96,64,48,40,32,24,20,16 assets/wspackager.ico
 ```
+
+The Windows wizard, MSI and macOS package use `setup.png`. The built-in image
+generator used the 256 px icon as a reference for a mint and navy parcel
+above a lit glass platform, with circuit traces on a dark teal background.
+The installer build scripts resize this portrait for each platform.

@@ -1,19 +1,21 @@
 # WoltLab Suite Packager
 
-`wspackager` builds an installable WoltLab Suite archive from the instructions in
-`package.xml`. The command and the packaging library are written in Rust. The
-standalone executable runs without Node.js, npm, or a Rust toolchain.
+📦 Build WoltLab Suite plugins locally or in GitHub Actions with a fast,
+zero-config Rust packager.
+
+Run `wspackager` in a folder containing `package.xml` to build an installable
+archive. The standalone executable runs without Node.js, npm, or a Rust toolchain.
 
 This repository contains the 3.0 port of
 [SoftCreatRMedia/wspackager](https://github.com/SoftCreatRMedia/wspackager).
 The compatibility fixtures and JavaScript tests are based on version 2.2.0
-(`d3119c4`). Builds in this repository do not publish to npm or GitHub Releases.
+(`d3119c4`). The project uses the [MIT license](LICENSE).
 
 ## GitHub Actions
 
-Once the public `v3.0.0` release assets are available, the Action builds a package
-in one step after checkout. Set `artifact-name` to upload the finished archive
-in the same step. Omit it to keep the archive in the workspace.
+The first stable 3.x release creates the `v3` tag. Use it to follow stable 3.x
+updates, or pin an exact release such as `v3.0.0`. Set `artifact-name` to upload
+the finished archive in the same step. Omit it to keep the archive in the workspace.
 
 ```yaml
 name: Package
@@ -25,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: SoftCreatRMedia/wspackager-rs@v3.0.0
+      - uses: SoftCreatRMedia/wspackager-rs@v3
         id: package
         with:
           artifact-name: woltlab-package
@@ -40,11 +42,13 @@ required in the calling workflow. It accepts `source`, `destination`, and
 
 ## Installers and updates
 
-The combined CI artifact also contains `dist/`. Pick the file matching your
-architecture, `x64` or `arm64`.
+Download installers from [Releases](https://github.com/SoftCreatRMedia/wspackager-rs/releases)
+or the `dist/` directory in the combined CI artifact. Windows and Linux builds
+are available for `x64` and `arm64`.
 
-- **Windows** — Run `wspackager-win32-x64.msi` or the ARM64 MSI. The per-user
-  installer offers Explorer integration, user PATH, and optional automatic
+- **Windows** — Run `wspackager-win32-x64-setup.exe` or its ARM64 counterpart.
+  The Rust wizard includes the MSI and works offline. It installs for your
+  account and offers Explorer integration, user PATH, and optional automatic
   updates. Right-click a folder or the background of an open folder and choose
   **Build WoltLab package**. Windows 11 may list it under **Show more options**.
   Both menu entries run the same command. Click a green success notification
@@ -55,6 +59,12 @@ architecture, `x64` or `arm64`.
   **WoltLab Suite Packager** apply. Remove the program via Installed apps.
   For a silent install use
   `msiexec /i wspackager-win32-x64.msi /qn ADDLOCAL=Core,Menus,Path,Updates`.
+- **macOS** — The universal `wspackager-darwin-universal.pkg` installs
+  `/usr/local/bin/wspackager` and a Finder Quick Action for Intel and Apple
+  Silicon Macs. Select a plugin folder and choose **Quick Actions → Build
+  WoltLab Package**. Finder reveals the resulting archive in that folder.
+  The package installs for all users and requires administrator approval.
+  It is currently unsigned and has not been notarized by Apple.
 - **Linux AppImage** — Run `chmod +x wspackager-linux-x64.AppImage`, then
   execute the file in the package directory. If FUSE is unavailable, pass
   `--appimage-extract-and-run` before the packager options.
@@ -76,8 +86,9 @@ Updates use the system curl client and the latest stable public GitHub Release
 from this repository. A newer version, matching platform and package type,
 byte count, and GitHub-provided SHA-256 digest are required. The digest is
 delivered by GitHub over HTTPS. There is no separate publisher signature.
-Windows Installer handles MSI upgrades, and a standalone executable or
-AppImage updates in place. Update npm installations with npm.
+Windows Installer handles upgrades for both Windows setup options. The macOS
+package opens the verified update in Installer for approval. Standalone
+executables and AppImages update in place. Update npm installations with npm.
 
 Automatic checks are off by default. When enabled for a standalone, AppImage,
 or Windows installation, a successful interactive build starts a background
@@ -105,8 +116,9 @@ Direct CLI calls and the JavaScript API do not create these records.
 
 ## Get started
 
-Download the `wspackager` artifact from a successful CI run. It contains
-`SHA256SUMS`, the npm tarball, and the following executables under `native/`.
+Download a standalone executable and `SHA256SUMS` from the release. The
+`wspackager` artifact from CI also contains the npm tarball and puts the
+following executables under `native/`.
 
 | Platform | x64                        | ARM64                        |
 | -------- | -------------------------- | ---------------------------- |
@@ -219,12 +231,25 @@ version, installs the tarball offline, and compares CLI and JavaScript API outpu
 
 ## Preparing a release
 
-Keep the versions in Cargo and npm in sync. The CI workflow produces a single
-`wspackager` artifact. Verify `SHA256SUMS` from its extracted root. For a
-release tagged `v<version>`, attach each individual file in `native/` and
-`dist/` under its original basename. The Action and the updater fetch those
-individual assets. A workflow ZIP alone cannot serve as a release. Publish the
-npm tarball separately when ready.
+Keep the versions in `Cargo.toml`, `package.json` and both lockfiles in sync.
+Push a version tag on the matching commit to publish a GitHub Release.
+
+```sh
+git tag v3.0.0
+git push origin v3.0.0
+```
+
+Branch pushes, pull requests and manual runs only build and test. A version
+tag runs the same checks, then creates a draft with generated notes. The
+release job verifies checksums, uploads the six binaries, installers and a
+flat `SHA256SUMS`, and checks GitHub's digests before publishing. To recover
+from an interrupted upload, rerun the failed release job with the same CI
+artifact. It refuses to overwrite a different file.
+
+A stable release advances its major tag (for example `v3`) unless a newer
+stable version in that series already exists. Tags like `v3.1.0-beta.1` create
+prereleases and leave the major tag and stable updater channel alone.
+Publishing to the npm registry is a separate step.
 
 Linux distribution builds require the two musl targets, squashfs-tools and
 dpkg-deb. Run `node scripts/build.mjs --distribution` and then
@@ -232,3 +257,5 @@ dpkg-deb. Run `node scripts/build.mjs --distribution` and then
 MSVC tools and Rust targets. Run the same distribution command followed by
 `./packaging/windows/build.ps1`. The script downloads the pinned WiX toolset
 and verifies its SHA-256 checksum. Use `-WixBin` to supply a local toolset.
+On macOS, follow the distribution build with `bash packaging/macos/build.sh`
+to combine the two binaries and build the universal package with Apple's tools.

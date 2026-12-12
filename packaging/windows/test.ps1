@@ -34,6 +34,7 @@ try {
         throw "Setup failed ($($result.ExitCode)) for $exe"
     }
     # Keep updater state and all fixture files inside the disposable test directory.
+    $savedAppData = $env:LOCALAPPDATA
     $env:LOCALAPPDATA = $root
     if ((& $exe --auto-update status) -ne 'Automatic updates are on.') { throw 'Automatic updates were not enabled' }
     & $exe --auto-update off
@@ -113,11 +114,12 @@ public static class PackagerResources {
         Write-Output "Verified nonblocking success and failure for $key"
     }
 } finally {
+    if ($savedAppData) { $env:LOCALAPPDATA = $savedAppData }
     if ($installed) {
         $result = Start-Process -FilePath "msiexec.exe" -ArgumentList "/x `"$msi`" /qn /norestart" -Wait -PassThru
         if ($result.ExitCode -ne 0) { throw 'Uninstall failed' }
     }
-    foreach ($name in 'wspackager.exe','wspackager.png','success.png','error.png') {
+    foreach ($name in 'wspackager.exe','LICENSE.txt','wspackager.png','success.png','error.png') {
         if (Test-Path -LiteralPath (Join-Path $dir $name)) { throw "Uninstall left $name behind" }
     }
     foreach ($key in $keys) {

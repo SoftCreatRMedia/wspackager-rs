@@ -1,5 +1,6 @@
 mod display;
 mod update;
+mod update_state;
 #[cfg(windows)]
 mod windows;
 

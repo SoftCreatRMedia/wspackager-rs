@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+  <title>WoltLab Suite Packager</title>
+  <options customize="never" require-scripts="false" hostArchitectures="x86_64,arm64" />
+  <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true" />
+  <background file="panel.png" alignment="left" scaling="none" />
+  <license file="License.txt" mime-type="text/plain" />
+  <choices-outline>
+    <line choice="packager" />
+  </choices-outline>
+  <choice id="packager" title="Command line and Finder Quick Action">
+    <pkg-ref id="dev.softcreatr.wspackager" />
+  </choice>
+  <pkg-ref id="dev.softcreatr.wspackager">packager.pkg</pkg-ref>
+</installer-gui-script>

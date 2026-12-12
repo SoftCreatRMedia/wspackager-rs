@@ -138,6 +138,8 @@ enum Install {
     Native,
     #[cfg(windows)]
     Msi,
+    #[cfg(target_os = "macos")]
+    MacPackage,
     #[cfg(target_os = "linux")]
     AppImage,
     Debian,
@@ -163,6 +165,15 @@ impl Target {
             return Ok(Self {
                 path,
                 install: Install::Msi,
+            });
+        }
+        #[cfg(target_os = "macos")]
+        if path == std::path::Path::new("/usr/local/bin/wspackager")
+            && std::path::Path::new("/usr/local/share/doc/wspackager/LICENSE").is_file()
+        {
+            return Ok(Self {
+                path,
+                install: Install::MacPackage,
             });
         }
         #[cfg(target_os = "linux")]
@@ -197,6 +208,10 @@ impl Target {
     }
 
     fn asset(&self) -> io::Result<String> {
+        #[cfg(target_os = "macos")]
+        if self.install == Install::MacPackage {
+            return Ok("wspackager-darwin-universal.pkg".into());
+        }
         let arch = match env::consts::ARCH {
             "x86_64" => "x64",
             "aarch64" => "arm64",
@@ -220,17 +235,7 @@ impl Target {
     }
 
     fn state(&self) -> io::Result<PathBuf> {
-        let base = if cfg!(windows) {
-            env::var_os("LOCALAPPDATA").map(PathBuf::from)
-        } else {
-            env::var_os("XDG_CONFIG_HOME")
-                .map(PathBuf::from)
-                .or_else(|| env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
-        }
-        .filter(|p| p.is_absolute())
-        .ok_or_else(|| io::Error::other("No user configuration directory"))?;
-        let key = Sha256::digest(self.path.as_os_str().as_encoded_bytes());
-        Ok(base.join("wspackager/updates").join(format!("{key:x}")))
+        crate::update_state::state_path(&self.path)
     }
 
     fn managed(&self) -> io::Result<()> {
@@ -338,6 +343,28 @@ impl Target {
                 .spawn()?;
             return Ok(format!(
                 "Started the Windows Installer upgrade to {version}."
+            ));
+        }
+        #[cfg(target_os = "macos")]
+        if self.install == Install::MacPackage {
+            // Installer handles authorization and upgrades the Finder workflow with the CLI.
+            let folder = self.state()?.with_extension("pkg-cache");
+            fs::create_dir_all(&folder)?;
+            let mut file = tempfile::Builder::new()
+                .suffix(".pkg")
+                .tempfile_in(&folder)?;
+            file.write_all(&data)?;
+            let installer = folder.join("wspackager.pkg");
+            file.persist(&installer).map_err(|e| e.error)?;
+            if !Command::new("/usr/bin/open")
+                .arg(&installer)
+                .status()?
+                .success()
+            {
+                return Err(io::Error::other("Could not open macOS Installer"));
+            }
+            return Ok(format!(
+                "Complete the upgrade to {version} in macOS Installer."
             ));
         }
         self.install(&data)?;

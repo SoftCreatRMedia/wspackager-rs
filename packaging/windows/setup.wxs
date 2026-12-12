@@ -11,6 +11,7 @@
     <Property Id="ARPPRODUCTICON" Value="wspackager.ico" />
     <WixVariable Id="WixUIBannerBmp" Value="build\banner.bmp" />
     <WixVariable Id="WixUIDialogBmp" Value="build\dialog.bmp" />
+    <WixVariable Id="WixUILicenseRtf" Value="build\license.rtf" />
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/SoftCreatRMedia/wspackager-rs" />
     <Property Id="INSTALLFOLDER" Secure="yes">
@@ -22,6 +23,7 @@
           <Directory Id="INSTALLFOLDER" Name="wspackager">
             <Component Id="Packager" Guid="B12D38D5-D3D2-4C18-83DC-FEE0062C6195">
               <File Id="Cli" Name="wspackager.exe" Source="native\wspackager-win32-$(var.Cpu).exe" />
+              <File Id="License" Name="LICENSE.txt" Source="LICENSE" />
               <RegistryValue Root="HKCU" Key="Software\SoftCreatR\wspackager" Name="Location"
                              Type="string" Value="[INSTALLFOLDER]" KeyPath="yes" />
               <RemoveFolder Id="RemovePackager" On="uninstall" />

@@ -2,6 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 version=$(node -p "require('./package.json').version")
+# Debian sorts a tilde before the final version. A dash would start a revision.
+deb_version=${version//-/\~}
 mkdir -p dist
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -23,7 +25,7 @@ for arch in x64 arm64; do
   mkdir -p "$pkg/DEBIAN"
   cat > "$pkg/DEBIAN/control" <<CONTROL
 Package: wspackager
-Version: $version
+Version: $deb_version
 Architecture: $deb
 Section: devel
 Priority: optional
@@ -39,6 +41,7 @@ CONTROL
 
   app="$work/$arch.AppDir"
   install -Dm755 "native/$name" "$app/usr/bin/wspackager"
+  install -Dm644 LICENSE "$app/usr/share/doc/wspackager/LICENSE"
   ln -s usr/bin/wspackager "$app/AppRun"
   cp packaging/linux/wspackager.desktop "$app/"
   cp assets/wspackager-256.png "$app/wspackager.png"

@@ -6,6 +6,21 @@ description = "Build WoltLab Suite packages from package.xml"
 repository = "https://github.com/SoftCreatRMedia/wspackager-rs"
 license = "MIT"
 publish = false
+default-run = "wspackager"
+
+[[bin]]
+name = "wspackager-setup"
+path = "packaging/windows/setup/main.rs"
+required-features = ["windows-setup"]
+
+[features]
+windows-setup = [
+    "windows-sys/Win32_Graphics_Gdi",
+    "windows-sys/Win32_System_LibraryLoader",
+    "windows-sys/Win32_UI_Controls",
+    "windows-sys/Win32_UI_Input_KeyboardAndMouse",
+    "windows-sys/Win32_UI_WindowsAndMessaging",
+]
 
 [dependencies]
 brace-expansion = "0.1.1"
