@@ -12,7 +12,7 @@ mkdir -p "$workflow" "$(dirname "$bin")" "$root/usr/local/share/doc/wspackager" 
 
 lipo -create native/wspackager-darwin-{x64,arm64} -output "$bin"
 chmod 755 "$bin"
-lipo -verify_arch x86_64 arm64 "$bin"
+lipo "$bin" -verify_arch x86_64 arm64
 codesign --force --sign - "$bin"
 codesign --verify --all-architectures "$bin"
 cp LICENSE "$root/usr/local/share/doc/wspackager/"

@@ -10,7 +10,7 @@ fi
 # Only run this system installation test on a disposable GitHub-hosted runner.
 [[ ${RUNNER_ENVIRONMENT:-} = github-hosted ]]
 sudo /usr/sbin/installer -pkg dist/wspackager-darwin-universal.pkg -target /
-lipo -verify_arch x86_64 arm64 "$bin"
+lipo "$bin" -verify_arch x86_64 arm64
 test "$("$bin" --version)" = "$(node -p "require('./package.json').version")"
 cmp LICENSE /usr/local/share/doc/wspackager/LICENSE
 plutil -lint "$workflow/Contents/Info.plist" "$workflow/Contents/document.wflow"
