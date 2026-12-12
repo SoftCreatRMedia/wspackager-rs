@@ -1,6 +1,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod fonts;
+#[cfg(windows)]
 mod wizard;
 
 #[cfg(windows)]

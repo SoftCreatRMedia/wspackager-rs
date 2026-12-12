@@ -16,3 +16,8 @@ The Windows wizard, MSI and macOS package use `setup.png`. The built-in image
 generator used the 256 px icon as a reference for a mint and navy parcel
 above a lit glass platform, with circuit traces on a dark teal background.
 The installer build scripts resize this portrait for each platform.
+
+The Windows setup wizard embeds the unmodified Regular and SemiBold TTFs from
+[Geist 1.10.0](https://github.com/vercel/geist-font/releases/tag/v1.10.0).
+They load only in the setup process. The [SIL Open Font License](geist/OFL.txt)
+also appears in the wizard's Licenses view.

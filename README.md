@@ -46,9 +46,10 @@ Download installers from [Releases](https://github.com/SoftCreatRMedia/wspackage
 or the `dist/` directory in the combined CI artifact. Windows and Linux builds
 are available for `x64` and `arm64`.
 
-- **Windows** — Run `wspackager-win32-x64-setup.exe` or its ARM64 counterpart.
-  The Rust wizard includes the MSI and works offline. It installs for your
-  account and offers Explorer integration, user PATH, and optional automatic
+- **Windows** — For interactive setup, we recommend `wspackager-win32-x64-setup.exe`
+  or its ARM64 counterpart. The Rust wizard includes the MSI and works offline.
+  The separate MSI uses the standard Windows Installer interface. Both install for your
+  account and offer Explorer integration, user PATH, and optional automatic
   updates. Right-click a folder or the background of an open folder and choose
   **Build WoltLab package**. Windows 11 may list it under **Show more options**.
   Both menu entries run the same command. Click a green success notification
@@ -242,9 +243,13 @@ git push origin v3.0.0
 Branch pushes, pull requests and manual runs only build and test. A version
 tag runs the same checks, then creates a draft with generated notes. The
 release job verifies checksums, uploads the six binaries, installers and a
-flat `SHA256SUMS`, and checks GitHub's digests before publishing. To recover
-from an interrupted upload, rerun the failed release job with the same CI
-artifact. It refuses to overwrite a different file.
+flat `SHA256SUMS`, and checks GitHub's digests before publishing.
+
+If you create the tag by publishing a release in GitHub, CI adds the missing
+files to that release and preserves your title and notes. For immutable
+releases, push the tag first so CI can upload the files before publication.
+To recover from an interrupted upload, rerun the failed release job with the
+same CI artifact. It refuses to overwrite a different file.
 
 A stable release advances its major tag (for example `v3`) unless a newer
 stable version in that series already exists. Tags like `v3.1.0-beta.1` create

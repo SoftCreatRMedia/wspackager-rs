@@ -63,7 +63,8 @@ export function publish({ tag, sha, version, dir }, run = gh) {
       r.tag_name.localeCompare(tag, 'en', { numeric: true }) > 0
   )
   const alias = 'v' + major
-  const view = () => JSON.parse(run('release', 'view', tag, '--json', 'assets,isDraft,isPrerelease,tagName'))
+  const view = () =>
+    JSON.parse(run('release', 'view', tag, '--json', 'assets,isDraft,isImmutable,isPrerelease,tagName'))
 
   if (!existing) {
     run(
@@ -78,7 +79,8 @@ export function publish({ tag, sha, version, dir }, run = gh) {
       '--prerelease=' + prerelease
     )
   }
-  // Resume interrupted uploads, but never replace a different or published asset.
+  // Creating a tag in GitHub's release editor can publish the release before CI finishes.
+  // Only append missing files. Never overwrite an asset or edit an existing publication.
   let release = view()
   const verify = () => {
     if (release.tagName !== tag || release.isPrerelease !== prerelease) throw new Error('Wrong release type')
@@ -90,11 +92,17 @@ export function publish({ tag, sha, version, dir }, run = gh) {
     return [...files].filter(([name]) => !release.assets.some((a) => a.name === name))
   }
   const missing = verify()
-  if (missing.length && release.isDraft) {
+  if (missing.length) {
+    if (release.isImmutable) {
+      throw new Error(`Cannot attach missing assets to immutable release ${tag}. Publish a new version.`)
+    }
     run('release', 'upload', tag, ...missing.map(([, file]) => file.path))
     release = view()
+    const remaining = verify()
+    if (remaining.length) {
+      throw new Error(`Missing release assets for ${tag}: ${remaining.map(([name]) => name).join(', ')}`)
+    }
   }
-  if (verify().length) throw new Error('Incomplete release')
   checkTag()
   if (release.isDraft) {
     run('release', 'edit', tag, '--verify-tag', '--draft=false', '--latest=' + (!prerelease && !newer.length))

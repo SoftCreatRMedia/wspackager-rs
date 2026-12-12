@@ -108,11 +108,27 @@ test('updates only the affected major on a maintenance release and can retry pub
   expect(calls.at(-1)[0]).toBe('git/refs/tags/v3')
 })
 
-test('resumes incomplete drafts but refuses to overwrite a different asset', () => {
-  history.push({ tag_name: 'v3.2.0', draft: true })
+test('fills a release published from GitHub before CI finished without changing its notes', () => {
+  history.push({ tag_name: 'v3.2.0', draft: false })
+  release = { tagName: 'v3.2.0', isDraft: false, isPrerelease: false, isImmutable: false, assets: [] }
+  run()
+  expect(release.assets.map((a) => a.name)).toEqual([...binaries, ...installers, 'SHA256SUMS'])
+  expect(calls.filter(([cmd]) => ['create', 'edit'].includes(cmd))).toEqual([])
+  expect(calls.at(-1)).toContain('ref=refs/tags/v3')
+})
+
+test('explains why an incomplete immutable release cannot be repaired', () => {
+  history.push({ tag_name: 'v3.2.0', draft: false })
+  release = { tagName: 'v3.2.0', isDraft: false, isPrerelease: false, isImmutable: true, assets: [] }
+  expect(() => run()).toThrow('immutable release v3.2.0')
+  expect(calls.at(-1)[0]).toBe('view')
+})
+
+test.each([true, false])('only uploads missing files and rejects changed assets (draft=%s)', (draft) => {
+  history.push({ tag_name: 'v3.2.0', draft })
   release = {
     tagName: 'v3.2.0',
-    isDraft: true,
+    isDraft: draft,
     isPrerelease: false,
     assets: [{ name: binaries[0], digest: 'bad' }],
   }
@@ -121,6 +137,7 @@ test('resumes incomplete drafts but refuses to overwrite a different asset', () 
   release.assets[0].digest = 'sha256:' + hash(binaries[0])
   run()
   expect(calls.find((c) => c[0] === 'upload')).not.toContain(join(dir, 'native', binaries[0]))
+  expect(calls.some(([cmd]) => cmd === 'edit')).toBe(draft)
   expect(release.isDraft).toBe(false)
 })
 

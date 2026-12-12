@@ -23,8 +23,15 @@ mod update_state;
 const MSI: &[u8] = include_bytes!("../../../dist/wspackager-win32-x64.msi");
 #[cfg(target_arch = "aarch64")]
 const MSI: &[u8] = include_bytes!("../../../dist/wspackager-win32-arm64.msi");
+const ARCH: &str = if cfg!(target_arch = "aarch64") {
+    "arm64"
+} else {
+    "x64"
+};
 const LICENSE: &str = include_str!("../../../LICENSE");
+const FONT_LICENSE: &str = include_str!("../../../assets/geist/OFL.txt");
 const FINISHED: u32 = WM_APP + 1;
+const REFRESH_FONTS: u32 = WM_APP + 2;
 const FEATURES: [(i32, &str); 3] = [(110, "Menus"), (112, "Path"), (114, "Updates")];
 
 #[derive(Clone, Copy, PartialEq)]
@@ -48,7 +55,9 @@ fn install_path() -> Option<PathBuf> {
 
 fn install(choices: [bool; 3]) -> io::Result<i32> {
     let dir = tempfile::tempdir()?;
-    let package = dir.path().join("wspackager.msi");
+    // During maintenance Windows Installer looks for the originally registered
+    // MSI filename in the new source directory, even when /i names another file.
+    let package = dir.path().join(format!("wspackager-win32-{ARCH}.msi"));
     fs::write(&package, MSI)?;
     let mut add = vec!["Core"];
     let mut remove = Vec::new();
@@ -98,6 +107,7 @@ fn install(choices: [bool; 3]) -> io::Result<i32> {
 }
 
 pub fn run() -> i32 {
+    let _fonts = crate::fonts::PrivateFonts::load();
     // All window handles belong to this dialog on the UI thread. The dialog
     // stays alive while msiexec runs, until the worker posts FINISHED.
     unsafe {
@@ -151,24 +161,6 @@ impl Window {
         }
     }
 
-    fn font(self, ids: &[i32], scale: i32) {
-        unsafe {
-            let mut font = LOGFONTW::default();
-            let original = SendMessageW(self.0, WM_GETFONT, 0, 0);
-            GetObjectW(
-                original as _,
-                size_of::<LOGFONTW>() as i32,
-                (&mut font as *mut LOGFONTW).cast(),
-            );
-            font.lfWeight = 600;
-            font.lfHeight = font.lfHeight * scale / 100;
-            let handle = CreateFontIndirectW(&font);
-            for &id in ids {
-                SendDlgItemMessageW(self.0, id, WM_SETFONT, handle as _, 0);
-            }
-        }
-    }
-
     fn init(self) {
         let key = HKCU.open_subkey(r"Software\SoftCreatR\wspackager").ok();
         let location = install_path();
@@ -198,13 +190,8 @@ impl Window {
                 CheckDlgButton(self.0, id, u32::from(checked));
             }
         }
-        self.font(&[103], 195);
-        self.font(&[102, 110, 112, 114, IDOK], 105);
-        let arch = if cfg!(target_arch = "aarch64") {
-            "ARM64"
-        } else {
-            "x64"
-        };
+        crate::fonts::apply(self.0);
+        let arch = if ARCH == "arm64" { "ARM64" } else { ARCH };
         self.text(
             102,
             &format!(
@@ -215,15 +202,16 @@ impl Window {
         self.text(116, &path.to_string_lossy());
         self.text(
             120,
-            &LICENSE
-                .trim()
+            &[LICENSE, FONT_LICENSE]
+                .map(str::trim)
+                .join("\n\nGeist font\n\n")
                 .split("\n\n")
                 .map(|part| part.replace('\n', " "))
                 .collect::<Vec<_>>()
                 .join("\r\n\r\n"),
         );
         if installed {
-            self.text(104, "Update your installation and review your preferences.");
+            self.text(104, "Review your settings before updating.");
             self.text(IDOK, "Update");
         }
     }
@@ -251,12 +239,12 @@ impl Window {
                 );
             }
             Page::License => {
-                self.text(103, "MIT License");
+                self.text(103, "Licenses");
                 self.text(IDOK, "Back");
             }
             Page::Installing => {
                 self.text(103, "Installing\u{2026}");
-                self.text(104, "Windows Installer is applying your preferences.");
+                self.text(104, "Windows Installer is applying your settings.");
                 unsafe {
                     SendDlgItemMessageW(self.0, 122, PBM_SETMARQUEE, 1, 25);
                 }
@@ -274,7 +262,7 @@ impl Window {
                 self.text(
                     104,
                     match code {
-                        0 => "WoltLab Suite Packager is installed for your account.",
+                        0 => "WoltLab Suite Packager is ready for your account.",
                         3010 => "Restart Windows to finish installing the packager.",
                         _ => "Windows could not complete the installation.",
                     },
@@ -342,6 +330,12 @@ unsafe extern "system" fn dialog(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
     unsafe {
         match msg {
             WM_INITDIALOG => window.init(),
+            WM_DPICHANGED => {
+                // Let the dialog manager resize all controls before styling them.
+                PostMessageW(hwnd, REFRESH_FONTS, 0, 0);
+                return 0;
+            }
+            REFRESH_FONTS => crate::fonts::apply(hwnd),
             WM_COMMAND if (wp & 0xffff) as i32 == IDOK => match page {
                 Page::Options => window.start(),
                 Page::License => window.page(Page::Options),
@@ -371,7 +365,7 @@ unsafe extern "system" fn dialog(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                     match GetDlgCtrlID(lp as _) {
                         102 => 0x706900,
                         103 => 0x362410,
-                        _ => 0x665747,
+                        _ => 0x554331,
                     },
                 );
                 SetBkColor(wp as _, 0xffffff);
@@ -390,11 +384,7 @@ unsafe extern "system" fn dialog(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -
                 primary(draw);
                 SetWindowLongPtrW(hwnd, DWLP_MSGRESULT as _, CDRF_SKIPDEFAULT as _);
             }
-            WM_DESTROY => {
-                for id in [102, 103] {
-                    DeleteObject(SendDlgItemMessageW(hwnd, id, WM_GETFONT, 0, 0) as _);
-                }
-            }
+            WM_DESTROY => crate::fonts::clear(),
             _ => return 0,
         }
     }

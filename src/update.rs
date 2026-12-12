@@ -328,13 +328,17 @@ impl Target {
         if self.install == Install::Msi {
             // Let Windows Installer own the upgrade, feature selection and rollback.
             // Exit immediately so the old executable is unlocked before replacement.
-            let folder = self.state()?.with_extension("msi-cache");
+            // Keep the release filename identical for manual, wizard and update installs.
+            let folder = self
+                .state()?
+                .with_extension("msi-cache")
+                .join(version.to_string());
             fs::create_dir_all(&folder)?;
             let mut file = tempfile::Builder::new()
                 .suffix(".msi")
                 .tempfile_in(&folder)?;
             file.write_all(&data)?;
-            let installer = folder.join(format!("wspackager-{version}.msi"));
+            let installer = folder.join(&name);
             file.persist(&installer).map_err(|e| e.error)?;
             Command::new(crate::windows::system32()?.join("msiexec.exe"))
                 .arg("/i")
