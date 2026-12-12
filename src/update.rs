@@ -357,14 +357,11 @@ impl Target {
     }
 
     fn enabled(&self, state: &std::path::Path) -> bool {
-        if state.is_file() {
-            return true;
-        }
         #[cfg(windows)]
         if self.install == Install::Msi && !state.with_extension("off").exists() {
-            return crate::windows::automatic();
+            return state.is_file() || crate::windows::automatic();
         }
-        false
+        state.is_file()
     }
 
     fn automatic(&self, run: bool) -> io::Result<()> {
