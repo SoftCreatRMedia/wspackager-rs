@@ -68,7 +68,7 @@ pub fn apply(hwnd: HWND) {
     let dpi = unsafe { GetDpiForWindow(hwnd) } as i32;
     let set = |ids: &[i32], size: i32, bold: bool| {
         let mut font = LOGFONTW {
-            lfHeight: -(size * dpi + 48) / 96,
+            lfHeight: -(size * dpi) / 96,
             lfCharSet: DEFAULT_CHARSET,
             lfQuality: CLEARTYPE_QUALITY,
             lfWeight: if bold { 600 } else { 400 },
@@ -87,10 +87,10 @@ pub fn apply(hwnd: HWND) {
         handle
     };
     replace([
-        set(&[103], 24, true),
-        set(&[110, 112, 114], 15, true),
-        set(&[102, 1], 13, true),
-        set(&[104, 111, 113, 115, 120, 121], 14, false),
-        set(&[116, 117, 2], 13, false),
+        set(&[103], 22, true),
+        set(&[110, 112, 114], 14, true),
+        set(&[102, 1], 12, true),
+        set(&[104, 111, 113, 115, 120, 121], 13, false),
+        set(&[116, 117, 2], 12, false),
     ]);
 }

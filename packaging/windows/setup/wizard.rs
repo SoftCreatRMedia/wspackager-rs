@@ -10,7 +10,10 @@ use windows_sys::Win32::{
     Foundation::{HWND, LPARAM, WPARAM},
     Graphics::Gdi::*,
     System::LibraryLoader::GetModuleHandleW,
-    UI::{Controls::*, Input::KeyboardAndMouse::SetFocus, WindowsAndMessaging::*},
+    UI::{
+        Controls::*, HiDpi::GetDpiForWindow, Input::KeyboardAndMouse::SetFocus,
+        WindowsAndMessaging::*,
+    },
 };
 use winreg::HKCU;
 
@@ -420,9 +423,38 @@ fn primary(draw: &NMCUSTOMDRAW) {
         FillRect(dc, &r, GetStockObject(WHITE_BRUSH) as _);
         SelectObject(dc, GetStockObject(DC_BRUSH));
         SelectObject(dc, GetStockObject(NULL_PEN));
-        SetDCBrushColor(dc, color);
-        let radius = r.bottom / 3;
+        // Reserve space outside the face so keyboard focus never shifts the label.
+        let button = draw.hdr.hwndFrom;
+        let width = (GetDpiForWindow(button) as i32 + 24) / 48;
+        let radius = (r.bottom - r.top) / 3;
+        if draw.uItemState & CDIS_FOCUS != 0
+            && SendMessageW(button, WM_QUERYUISTATE, 0, 0) as u32 & UISF_HIDEFOCUS == 0
+        {
+            SetDCBrushColor(dc, 0x574000);
+            RoundRect(
+                dc,
+                r.left,
+                r.top,
+                r.right,
+                r.bottom,
+                radius + 2 * width,
+                radius + 2 * width,
+            );
+        }
+        InflateRect(&mut r, -width, -width);
+        SetDCBrushColor(dc, 0xffffff);
         RoundRect(dc, r.left, r.top, r.right, r.bottom, radius, radius);
+        InflateRect(&mut r, -width, -width);
+        SetDCBrushColor(dc, color);
+        RoundRect(
+            dc,
+            r.left,
+            r.top,
+            r.right,
+            r.bottom,
+            radius - 2 * width,
+            radius - 2 * width,
+        );
         let mut label = [0; 32];
         let length = GetWindowTextW(draw.hdr.hwndFrom, label.as_mut_ptr(), label.len() as i32);
         SelectObject(dc, SendMessageW(draw.hdr.hwndFrom, WM_GETFONT, 0, 0) as _);
@@ -435,10 +467,6 @@ fn primary(draw: &NMCUSTOMDRAW) {
             &mut r,
             DT_SINGLELINE | DT_CENTER | DT_VCENTER,
         );
-        if draw.uItemState & CDIS_FOCUS != 0 {
-            InflateRect(&mut r, -4, -4);
-            DrawFocusRect(dc, &r);
-        }
         RestoreDC(dc, saved);
     }
 }
